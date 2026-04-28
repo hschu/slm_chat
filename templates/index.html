@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>내 컴퓨터에서 실행되는 AI 챗봇</title>
+
+    <!-- Markdown 출력용 라이브러리 -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- HTML 보안 정리용 라이브러리 -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #111827;
+            color: white;
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            width: 760px;
+            margin: 40px auto;
+            background: #1f2937;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.4);
+        }
+
+        h1 {
+            margin-top: 0;
+            font-size: 26px;
+        }
+
+        .subtitle {
+            color: #cbd5e1;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        #chat-box {
+            height: 420px;
+            overflow-y: auto;
+            background: #0f172a;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .message {
+            margin-bottom: 18px;
+            line-height: 1.6;
+            white-space: normal;
+        }
+
+        .sender {
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .user .sender {
+            color: #93c5fd;
+        }
+
+        .bot .sender {
+            color: #86efac;
+        }
+
+        .content {
+            padding-left: 4px;
+        }
+
+        .user .content {
+            color: #bfdbfe;
+        }
+
+        .bot .content {
+            color: #86efac;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 8px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: #2563eb;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .notice {
+            font-size: 13px;
+            color: #94a3b8;
+            margin-top: 12px;
+            line-height: 1.5;
+        }
+
+        /* Markdown 출력 스타일 */
+        .content p {
+            margin: 0 0 10px 0;
+        }
+
+        .content ul,
+        .content ol {
+            margin-top: 8px;
+            margin-bottom: 8px;
+            padding-left: 24px;
+        }
+
+        .content li {
+            margin-bottom: 6px;
+        }
+
+        .content strong {
+            font-weight: 700;
+            color: #bbf7d0;
+        }
+
+        .content code {
+            background: #111827;
+            color: #facc15;
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-family: Consolas, monospace;
+        }
+
+        .content pre {
+            background: #111827;
+            color: #e5e7eb;
+            padding: 12px;
+            border-radius: 8px;
+            overflow-x: auto;
+            border: 1px solid #374151;
+        }
+
+        .content blockquote {
+            border-left: 4px solid #64748b;
+            padding-left: 12px;
+            color: #cbd5e1;
+            margin-left: 0;
+        }
+
+        .loading {
+            color: #facc15;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>내 컴퓨터에서 실행되는 AI 챗봇</h1>
+
+    <div class="subtitle">
+        이 챗봇은 외부 서버가 아니라, 이 컴퓨터에서 실행 중인
+        <b>Gemma 4 E4B</b> 모델을 사용합니다.
+    </div>
+
+    <div id="chat-box"></div>
+
+    <div class="input-area">
+        <input id="user-input" type="text" placeholder="질문을 입력하세요">
+        <button onclick="sendMessage()">전송</button>
+    </div>
+
+    <div class="notice">
+        예시 질문: 생성형 AI가 뭐야? / AI데이터과에서는 뭘 배워? / 코딩을 잘 못해도 AI를 배울 수 있어?
+    </div>
+</div>
+
+<script>
+    // Markdown 설정
+    marked.setOptions({
+        breaks: true
+    });
+
+    const chatBox = document.getElementById("chat-box");
+    const input = document.getElementById("user-input");
+
+    function markdownToSafeHtml(markdownText) {
+        const rawHtml = marked.parse(markdownText);
+        const safeHtml = DOMPurify.sanitize(rawHtml);
+        return safeHtml;
+    }
+
+    function addMessage(sender, text, className, useMarkdown) {
+        const messageDiv = document.createElement("div");
+        messageDiv.className = "message " + className;
+
+        const senderDiv = document.createElement("div");
+        senderDiv.className = "sender";
+        senderDiv.textContent = sender;
+
+        const contentDiv = document.createElement("div");
+        contentDiv.className = "content";
+
+        if (useMarkdown) {
+            contentDiv.innerHTML = markdownToSafeHtml(text);
+        } else {
+            contentDiv.textContent = text;
+        }
+
+        messageDiv.appendChild(senderDiv);
+        messageDiv.appendChild(contentDiv);
+
+        chatBox.appendChild(messageDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+
+        return contentDiv;
+    }
+
+    async function sendMessage() {
+        const message = input.value.trim();
+
+        if (!message) {
+            return;
+        }
+
+        addMessage("나", message, "user", false);
+        input.value = "";
+
+        const thinkingContent = addMessage("AI", "생각하는 중...", "bot loading", false);
+
+        try {
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ message: message })
+            });
+
+            const data = await response.json();
+
+            thinkingContent.classList.remove("loading");
+            thinkingContent.innerHTML = markdownToSafeHtml(data.reply);
+
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+        } catch (error) {
+            thinkingContent.textContent = "오류가 발생했습니다.";
+        }
+    }
+
+    input.addEventListener("keydown", function(event) {
+        if (event.key === "Enter") {
+            sendMessage();
+        }
+    });
+</script>
+</body>
+</html>
